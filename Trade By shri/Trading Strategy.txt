@@ -1,0 +1,66 @@
+# trading_strategy.py
+# This file contains the logic for making trading decisions.
+# This example uses a simple Moving Average Crossover strategy.
+
+from collections import deque
+
+class TradingStrategy:
+    """
+    Implements a simple trading strategy.
+    """
+    def __init__(self, short_window, long_window):
+        """
+        Initializes the trading strategy.
+        - short_window: The lookback period for the short-term moving average.
+        - long_window: The lookback period for the long-term moving average.
+        """
+        if short_window >= long_window:
+            raise ValueError("Short window must be smaller than long window.")
+            
+        self.short_window = short_window
+        self.long_window = long_window
+        
+        # Use deques for efficient fixed-size storage
+        self.prices = deque(maxlen=long_window)
+        self.short_sma = None
+        self.long_sma = None
+        
+        # To keep track of the last signal to avoid repeated actions
+        self.last_signal = None # Can be 'buy', 'sell', or None
+
+    def update_prices(self, price):
+        """
+        Adds a new price point and updates the moving averages.
+        - price: The latest price of the asset.
+        """
+        self.prices.append(price)
+        
+        if len(self.prices) >= self.short_window:
+            short_prices = list(self.prices)[-self.short_window:]
+            self.short_sma = sum(short_prices) / len(short_prices)
+            
+        if len(self.prices) == self.long_window:
+            self.long_sma = sum(self.prices) / len(self.prices)
+            
+    def generate_signal(self):
+        """
+        Generates a trading signal based on the moving averages.
+        - returns: 'buy', 'sell', or None.
+        """
+        # Ensure we have enough data to generate a signal
+        if self.short_sma is None or self.long_sma is None:
+            print(f"Waiting for more data... ({len(self.prices)}/{self.long_window} points)")
+            return None
+        
+        print(f"SMA Short: {self.short_sma:.2f} | SMA Long: {self.long_sma:.2f}")
+
+        # Golden Cross: Short-term SMA crosses above Long-term SMA (Buy Signal)
+        if self.short_sma > self.long_sma and self.last_signal != 'buy':
+            self.last_signal = 'buy'
+            return 'buy'
+        # Death Cross: Short-term SMA crosses below Long-term SMA (Sell Signal)
+        elif self.short_sma < self.long_sma and self.last_signal != 'sell':
+            self.last_signal = 'sell'
+            return 'sell'
+            
+        return None

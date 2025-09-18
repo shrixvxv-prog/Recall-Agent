@@ -1,0 +1,82 @@
+# main.py
+# This is the main entry point for the crypto trading agent.
+
+import time
+from recall_api_client import RecallAPIClient
+from trading_strategy import TradingStrategy
+
+# --- AGENT CONFIGURATION ---
+# IMPORTANT: Replace with your actual API credentials
+API_KEY = "YOUR_RECALL_API_KEY"
+API_SECRET = "YOUR_RECALL_API_SECRET"
+
+# Trading parameters
+TRADING_SYMBOL = 'CRYPTO/USD'
+ORDER_QUANTITY = 1.0  # Amount of CRYPTO to buy/sell per trade
+POLL_INTERVAL = 5 # Seconds between market data fetches
+
+# Strategy parameters
+SHORT_WINDOW = 5   # Short-term moving average window
+LONG_WINDOW = 15   # Long-term moving average window
+
+
+def run_agent():
+    """
+    The main function that runs the trading agent loop.
+    """
+    print("--- Crypto Trading Agent ---")
+    print(f"DISCLAIMER: This is a simulation. Not real financial advice.\n")
+    
+    # 1. Initialize the API Client and Strategy
+    api_client = RecallAPIClient(api_key=API_KEY, api_secret=API_SECRET)
+    strategy = TradingStrategy(short_window=SHORT_WINDOW, long_window=LONG_WINDOW)
+
+    # Check initial balance (in a real scenario)
+    # initial_balance = api_client.get_account_balance()
+    # print(f"Initial Account Balance: {initial_balance}")
+
+    try:
+        # 2. Start the main trading loop
+        while True:
+            # Fetch the latest market data from Recall Network
+            market_data = api_client.get_market_data(TRADING_SYMBOL)
+            
+            if market_data and 'price' in market_data:
+                current_price = market_data['price']
+                print(f"\nFetched new price for {TRADING_SYMBOL}: ${current_price:.2f}")
+
+                # Update strategy with the new price
+                strategy.update_prices(current_price)
+
+                # Generate a trading signal
+                signal = strategy.generate_signal()
+
+                if signal:
+                    print(f"*** Signal Generated: {signal.upper()} ***")
+                    # Execute the trade
+                    order_result = api_client.place_order(
+                        symbol=TRADING_SYMBOL,
+                        side=signal,
+                        quantity=ORDER_QUANTITY,
+                        price=current_price
+                    )
+                    
+                    if order_result:
+                        print(f"Order successful. Order ID: {order_result.get('orderId')}")
+                    else:
+                        print("Order placement failed.")
+                else:
+                    print("No signal generated. Holding position.")
+            else:
+                print("Could not fetch market data.")
+
+            # Wait for the next poll interval
+            time.sleep(POLL_INTERVAL)
+
+    except KeyboardInterrupt:
+        print("\nAgent shutdown requested. Exiting.")
+    except Exception as e:
+        print(f"\nAn unexpected error occurred: {e}")
+
+if __name__ == "__main__":
+    run_agent()
